@@ -8,14 +8,21 @@ generator control and Bode sweeps.
 It talks SCPI straight to the meter over Wi-Fi (through the OpenOSC ESP32 Wireless Module) or USB. No MCP server,
 no desktop app, no daemon: one standard-library Python script that Claude runs when it needs a measurement.
 
+**The whole setup costs under $100:**
+
+| Part | Approx. cost |
+| --- | --- |
+| ZOYI ZT703S (50 MHz 2-channel scope + multimeter + signal generator), or the ZT706S | ~$80–90 on AliExpress |
+| ESP32-C3 SuperMini for the [OpenOSC Wireless Module](https://github.com/bve/OpenOSC/wiki/Mod-ESP32-C3-Wireless-Module) | under $1 (multi-packs) |
+| OpenOSC firmware and this skill | free, open source |
+
 > [!WARNING]
-> **Early, mostly untested software. Not validated on real circuits.** All testing so far has been on a single
-> ZT706S. The 75 automated checks ran with nothing connected to the inputs. They prove each command is accepted
-> (switching screens and menus, changing settings), not that measurements are correct. The only real-signal tests
-> so far: the meter's own generator looped into CH1, and diode/continuity probing of an unpowered module.
+> **Early software, lightly tested.** All testing so far has been on a single ZT706S: 75 command checks with
+> nothing connected, a generator→CH1 loopback, and one real job (mapping an unknown webcam connector, then
+> confirming it on the powered board). See [Status](#status).
 >
-> Untested: measurements on real circuits, generator output into a load, a Bode sweep, the protocol decoders on
-> real buses, the ZT703S, and the USB transport.
+> Untested: generator output into a load, a Bode sweep, the protocol decoders on real buses, the ZT703S, the USB
+> transport, and `dmm-sweep` on a live meter (it's only been run against simulated readings).
 >
 > Check anything that matters against another instrument. Use it at your own risk. It drives real hardware and can
 > change your meter's settings.
@@ -119,8 +126,7 @@ probes, so check the connections yourself.
 
 ## Status
 
-**Experimental. Not validated on real circuits.** Two rounds of testing so far, both on one ZT706S (OpenOSC 0.23.18,
-Wi-Fi).
+**Experimental.** Three rounds of testing so far, all on one ZT706S (OpenOSC 0.23.18, Wi-Fi).
 
 **1. Command checks (75, nothing connected).** These confirm the meter accepts each command and the script parses
 its replies. They covered:
@@ -148,19 +154,22 @@ The multimeter, with its leads held on the same 1 kHz sine, agreed with the scop
 The loopback also exposed a bug, now fixed. At fast timebases, captures were taking the whole acquisition memory
 instead of the on-screen window. `--record` still gets the whole memory.
 
-**3. First real use: mapping an unknown pinout.** In another Claude Code session, the skill was used to work out
-the pads of a salvaged laptop webcam module (unpowered), to wire it up as a USB webcam:
+**3. First real job: wiring up a salvaged laptop webcam with no datasheet.** In another Claude Code session, the
+skill was used to work out the module's 6-pin connector:
 - `dmm cont` found the ground pad;
 - diode-mode readings on each pad, in both lead polarities, picked out VCC (lowest drop, ~1.8 V) and a matched
   pair (~2.29 V each, identical) for USB D+/D−. The remaining pads were the microphone;
 - capacitance returned NAN on every pad (the meter shows "NO VALUE"), so it was dropped;
 - the user's hands were busy holding the leads, so that session wrote a small logger: wait for the leads to be
-  open, detect each contact, log its median. That's now built in as `dmm-sweep`.
+  open, detect each contact, log its median. That's now built in as `dmm-sweep`;
+- powered from 3.3 V, the VCC pin read a steady 3.288 V and one data pin went high, which is how a USB device
+  signals its presence (that pin is D+);
+- wired to a USB cable, the module enumerated on a Mac as a Realtek USB 2.0 camera at 480 Mb/s.
 
-The pinout hasn't been confirmed by powering the module yet.
+So the pinout worked out from unpowered diode readings was correct.
 
 Not tested at all:
-- measurements on a real circuit;
+- `dmm-sweep` on a live meter (that session used its own version of the logger);
 - generator output into a load;
 - a complete Bode sweep;
 - decoding real bus traffic;

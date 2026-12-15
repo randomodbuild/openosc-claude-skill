@@ -5,9 +5,10 @@ description: Control a ZOYI ZT706S/ZT703S oscilloscope-multimeter running OpenOS
 
 # OpenOSC instrument control (ZOYI ZT706S / ZT703S)
 
-> **Experimental.** Checked on one ZT706S: every command is accepted, and on a real signal only by looping the
-> built-in generator into CH1. It has not been validated on real circuits. When a result matters (a safety decision, or a value someone will
-> act on), say so and suggest the user confirm it on the meter's screen or with another instrument.
+> **Experimental.** Checked on one ZT706S: every command is accepted, the generator→CH1 loopback matched, and one
+> real job (mapping an unknown webcam connector with continuity, diode mode and DC volts) came out right. Much is
+> still untested (see README). When a result matters (a safety decision, or a value someone will act on), say so and
+> suggest the user confirm it on the meter's screen or with another instrument.
 
 Everything goes through one stdlib-only Python script that sits next to this file:
 
