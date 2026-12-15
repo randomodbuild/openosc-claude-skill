@@ -818,7 +818,7 @@ FUNC_UNITS = {"VOLT": "V DC", "VOLT:AC": "V AC", "MVOL": "V DC", "MVOL:AC": "V A
               "MCUR": "A DC", "MCUR:AC": "A AC", "RES": "Ohm", "CONT": "Ohm", "DIOD": "V", "CAP": "F", "TEMP": "degC",
               "FREQ": "Hz"}
 FUNC_NAMES = {"VOLT": "DC voltage", "VOLT:AC": "AC voltage", "MVOL": "DC millivolts", "MVOL:AC": "AC millivolts",
-              "CURR": "DC current (A jack)", "CURR:AC": "AC current (A jack)", "MCUR": "DC milliamps (mA jack)",
+              "CURR": "DC current", "CURR:AC": "AC current", "MCUR": "DC milliamps (mA jack)",
               "MCUR:AC": "AC milliamps (mA jack)", "RES": "resistance", "CONT": "continuity", "DIOD": "diode",
               "CAP": "capacitance", "TEMP": "thermocouple temperature"}
 
@@ -849,6 +849,11 @@ def dmm_reading(inst, fresh=True):
 
 def c_dmm(inst, a):
     inst.ensure("dmm")
+    if a.hold == "off" or (a.function and a.hold is None and inst.query("SYST:DMM:HOLD?").strip() == "1"):
+        # the meter refuses function/range changes while HOLD is on
+        if a.function and a.hold is None:
+            print("note    : HOLD was on; released it to change function")
+        inst.cmd("SYST:DMM:HOLD OFF")
     if a.function:
         f = a.function.lower()
         if f not in DMM_FUNCS:
@@ -869,12 +874,13 @@ def c_dmm(inst, a):
             inst.cmd(f"RANGE {int(a.range)}", opc=True, timeout=12)
     if a.rel is not None:
         inst.cmd(f"SYST:DMM:REL {a.rel.upper()}")
-    if a.hold is not None:
-        inst.cmd(f"SYST:DMM:HOLD {a.hold.upper()}")
+    if a.hold == "on":
+        inst.cmd("SYST:DMM:HOLD ON")
+        a.latest = True  # READ? waits for a new reading, which HOLD blocks
     func = dmm_func(inst)
     unit = unit_for(func)
     print(f"function: {FUNC_NAMES.get(func, func)} [{func}]")
-    if a.function:  # discard the first reading after a function change
+    if a.function and a.hold != "on":  # discard the first reading after a function change
         try:
             inst.query("READ?", 6)
         except Exception:

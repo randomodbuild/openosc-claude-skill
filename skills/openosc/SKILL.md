@@ -115,7 +115,9 @@ Read**: looking at the waveform shape (ringing, overshoot, glitches, clipping, n
 - `n/a` = not measurable on this capture, e.g. frequency with fewer than ~2 periods on screen. Change the timebase.
 - "clipped" or samples at the ADC rail: the waveform runs off screen, so the extremes are wrong. Increase V/div
   or fix the offset.
-- The multimeter's mV functions report as `VOLT`. Values are always in base SI units (V, A, Ω, F, °C).
+- The multimeter's mV functions report as `VOLT` and its mA functions as `CURR`. You chose the function, so you
+  know which jack the user needs. Values are always in base SI units (V, A, Ω, F, °C).
+- HOLD blocks function and range changes. The script releases HOLD automatically when you change function.
 - The scope ADC is 8-bit, about 25 codes per division. Small signals on a large V/div are coarse: lower V/div to
   resolve them. Expect ~±1 code of noise.
 - With both channels on, sample rate and depth are shared. Turn off the unused channel (`--ch2 off`) for more
