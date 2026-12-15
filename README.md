@@ -9,12 +9,12 @@ It talks SCPI straight to the meter over Wi-Fi (through the OpenOSC ESP32 Wirele
 no desktop app, no daemon: one standard-library Python script that Claude runs when it needs a measurement.
 
 > [!WARNING]
-> **Early, largely untested software.** It has not been tested on any real circuit. The only testing so far was on
-> a single ZT706S with **nothing connected to its inputs**. Those tests showed that each command is accepted: they
-> switched screens and menus, changed settings, and read back open-input noise. They did not show that any
-> measurement is correct on a real signal.
+> **Early, mostly untested software. Not validated on real circuits.** All testing so far has been on a single
+> ZT706S. The 75 automated checks ran with nothing connected to the inputs. They prove each command is accepted
+> (switching screens and menus, changing settings), not that measurements are correct. The only real-signal test
+> so far looped the meter's own generator into CH1.
 >
-> Untested: real measurements of real circuits, generator output into a load, a Bode sweep, the protocol decoders on
+> Untested: measurements on real circuits, generator output into a load, a Bode sweep, the protocol decoders on
 > real buses, the ZT703S, and the USB transport.
 >
 > Check anything that matters against another instrument. Use it at your own risk. It drives real hardware and can
@@ -119,20 +119,30 @@ probes, so check the connections yourself.
 
 ## Status
 
-**Experimental. Not validated on real circuits.** The 75 automated checks ran on one ZT706S (OpenOSC 0.23.18,
-Wi-Fi) with nothing plugged into the inputs. They confirm that the meter accepts each command and that the script
-parses its replies. They covered:
+**Experimental. Not validated on real circuits.** Two rounds of testing so far, both on one ZT706S (OpenOSC 0.23.18,
+Wi-Fi).
+
+**1. Command checks (75, nothing connected).** These confirm the meter accepts each command and the script parses
+its replies. They covered:
 - switching screens;
 - every DMM function;
 - the capture modes, FFT, UART and I2C decoder setup;
 - generator settings and arbitrary-waveform upload;
 - Bode setup, settings, menus, files and screenshots.
 
-The only signal measured was open-input noise. One sanity check passed: the script's voltage conversion matched the
-meter's own min/max readings on that noise.
+**2. Generator loopback (one real signal).** The generator output was clipped straight to the CH1 probe (1X):
+
+| Generator setting | Scope result |
+| --- | --- |
+| 1 kHz sine, 3 V | 999.8 Hz (counter 1.003 kHz), 3.07 Vpp, swinging 0 to +3.0 V; clean sine plot |
+| 1 kHz square, 25 % duty | 999.9 Hz, duty 25.0 %, 3.2 Vpp |
+| 10 kHz / 100 kHz / 1 MHz sine | 10.01 kHz / 99.99 kHz / 999.9 kHz, 3.1–3.3 Vpp |
+
+The loopback also exposed a bug, now fixed. At fast timebases, captures were taking the whole acquisition memory
+instead of the on-screen window. `--record` still gets the whole memory.
 
 Not tested at all:
-- measurements on a real circuit or signal;
+- measurements on a real circuit;
 - generator output into a load;
 - a complete Bode sweep;
 - decoding real bus traffic;

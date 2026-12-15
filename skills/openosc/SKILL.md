@@ -5,8 +5,8 @@ description: Control a ZOYI ZT706S/ZT703S oscilloscope-multimeter running OpenOS
 
 # OpenOSC instrument control (ZOYI ZT706S / ZT703S)
 
-> **Experimental.** This skill has been checked only on one ZT706S with nothing connected, for command acceptance.
-> It has not been validated on real circuits. When a result matters (a safety decision, or a value someone will
+> **Experimental.** Checked on one ZT706S: every command is accepted, and on a real signal only by looping the
+> built-in generator into CH1. It has not been validated on real circuits. When a result matters (a safety decision, or a value someone will
 > act on), say so and suggest the user confirm it on the meter's screen or with another instrument.
 
 Everything goes through one stdlib-only Python script that sits next to this file:
@@ -70,7 +70,7 @@ Jacks and inputs:
 | Scope settings | `scope-status` |
 | Configure scope | `scope-setup --ch1-scale 1 --ch1-coupling DC --ch1-probe 10 -t 1ms --trig-source CHAN1 --trig-level 1.5 --trig-slope POS --trig-sweep AUTO` |
 | Auto Setup | `scope-setup --auto` |
-| Capture | `scope-capture` (prints stats and measurements, saves CSV and PNG plot) |
+| Capture | `scope-capture` (the on-screen window: prints stats and measurements, saves CSV and PNG plot). `--record` gets the whole acquisition memory, which at fast timebases is far longer than the screen |
 | Catch an event | `scope-capture --single --wait 20 --trig-level 1.2 --trig-sweep NORM` (add `--hold` to freeze it on screen) |
 | Glitches | `scope-capture --peak -p 2000` (min/max per bucket: narrow spikes survive decimation) |
 | Measurements | `scope-meas [--record] [-c 1]` (freq, period, Vpp, amplitude, rms, AC rms, mean, top/base, duty, edges, hardware counter) |
@@ -127,6 +127,8 @@ Read**: looking at the waveform shape (ringing, overshoot, glitches, clipping, n
 - With both channels on, sample rate and depth are shared. Turn off the unused channel (`--ch2 off`) for more
   of both.
 - With the inputs open and nothing connected, the scope shows tens of mV of noise. That's normal.
+- ZT706S generator: verified by loopback, `SOUR:VOLT 3` gives a waveform swinging about **0 to +3 V (3 Vpp, centred
+  near +1.5 V)**, not ±3 V. Remember this DC offset when you drive circuits.
 
 ## Gotchas
 

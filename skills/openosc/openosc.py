@@ -1073,10 +1073,41 @@ def c_scope_setup(inst, a):
     print(describe_scope(scope_settings(inst), scope_state(inst)))
 
 
-def fetch_frame(inst, points: int, timeout: float, mode="STR"):
+def set_window(inst, window="screen") -> tuple:
+    """Select the WAV:STAR/STOP sample window: 'screen' (what the meter displays) or 'record' (whole memory).
+
+    At fast timebases the record is much longer than the 10 on-screen divisions, so 'screen' maps the visible
+    time span [-TIM:OFFS, -TIM:OFFS + 10*TIM:SCAL] onto record indices. Returns (start, stop) (1-based)."""
     depth = int(fnum(inst.query("ACQ:MDEP?")) or 524288)
-    for c in ("WAV:MODE RAW", "WAV:FORM BYTE", "WAV:STAR 1", f"WAV:STOP {depth}", f"WAV:POIN {points}",
-              f"WAV:POIN:MODE {mode}"):
+    s = scope_settings(inst)
+    src = "CHAN1" if s.get("ch1_on") in ("1", "ON") else "CHAN2"
+    for c in ("WAV:MODE RAW", "WAV:FORM BYTE", f"WAV:SOUR {src}", "WAV:STAR 1", f"WAV:STOP {depth}", "WAV:POIN 0"):
+        inst.write(c)
+    inst.errors()
+    start, stop = 1, depth
+    if window == "screen":
+        p = parse_pre(inst.query("WAV:PRE?", 15))
+        tb, hoff = fnum(s["timebase_s_div"]), fnum(s["h_offset_s"])
+        if p["points"] and p["xinc"] > 0 and not math.isnan(tb) and not math.isnan(hoff):
+            t0, t1 = -hoff, -hoff + 10 * tb
+            i0 = int(math.floor((t0 - p["xorigin"]) / p["xinc"] + p["xref"])) + 1
+            i1 = int(math.ceil((t1 - p["xorigin"]) / p["xinc"] + p["xref"])) + 1
+            start, stop = max(1, i0), min(p["points"], i1)
+            if stop - start < 10:  # geometry did not make sense; fall back to the whole record
+                start, stop = 1, p["points"]
+        else:
+            stop = p["points"] or depth
+    inst.write(f"WAV:STAR {start}")
+    inst.write(f"WAV:STOP {stop}")
+    e = inst.errors()
+    if e:
+        raise ScpiError("waveform window: " + "; ".join(e))
+    return start, stop
+
+
+def fetch_frame(inst, points: int, timeout: float, mode="STR", window="screen"):
+    set_window(inst, window)
+    for c in (f"WAV:POIN {points}", f"WAV:POIN:MODE {mode}"):
         inst.write(c)
     e = inst.errors()
     if e:
@@ -1109,7 +1140,8 @@ def c_scope_capture(inst, a):
                 break
             time.sleep(0.1)
     st = scope_state(inst)
-    seq, chans = fetch_frame(inst, a.points, timeout, "PEAK" if a.peak else "STR")
+    window = "record" if a.record else "screen"
+    seq, chans = fetch_frame(inst, a.points, timeout, "PEAK" if a.peak else "STR", window)
     if not chans:
         raise ScpiError("no enabled, calibrated channels in the frame")
     # measurements per channel (screen window)
@@ -1117,7 +1149,7 @@ def c_scope_capture(inst, a):
     for ch in chans:
         try:
             inst.cmd(f"WAV:SOUR CHAN{ch}", check=False)
-            meas[ch] = parse_meas(inst.query("WAV:MEAS? REC", 15))
+            meas[ch] = parse_meas(inst.query(f"WAV:MEAS? {'REC' if a.record else 'SCR'}", 15))
         except Exception:
             pass
     inst.errors()
@@ -1152,7 +1184,7 @@ def c_scope_capture(inst, a):
               f"rms={si(st_['rms'], 'V')} acrms={si(st_['acrms'], 'V')}"
               + (f"  [{clipped} samples at ADC rail: clipped - increase V/div]" if clipped > 2 else ""))
         if ch in meas:
-            print(f"  scope meas (full record): {fmt_meas(meas[ch])}")
+            print(f"  scope meas ({'full record' if a.record else 'screen window'}): {fmt_meas(meas[ch])}")
     # save CSV
     stem = a.name or "scope"
     if not a.no_save:
@@ -1191,6 +1223,8 @@ def c_scope_capture(inst, a):
 
 def c_scope_meas(inst, a):
     inst.ensure("scope")
+    if not a.record:
+        set_window(inst, "screen")
     if a.snap:
         inst.cmd("WAV:SNAP", check=False)
     for ch in (a.channel or [1, 2]):
@@ -1636,6 +1670,8 @@ def build_parser():
     s.add_argument("--hold", action="store_true", help="with --single: leave the captured frame frozen on screen (default: resume)")
     s.add_argument("-p", "--points", type=int, default=4000, help="points per channel to transfer (0 = full record, slow over Wi-Fi)")
     s.add_argument("--peak", action="store_true", help="min/max (peak-detect) reduction instead of stride - catches narrow glitches")
+    s.add_argument("--record", action="store_true", help="whole acquisition memory instead of the on-screen window "
+                   "(at fast timebases the record is far longer than the screen)")
     s.add_argument("--name", help="file name stem")
     s.add_argument("-o", "--out", help="output path (CSV; PNG alongside)")
     s.add_argument("--no-save", action="store_true")
