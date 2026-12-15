@@ -1,0 +1,10 @@
+{
+  "name": "openosc",
+  "version": "0.1.0",
+  "description": "Let Claude operate a ZOYI ZT706S/ZT703S scope-multimeter running OpenOSC firmware over Wi-Fi or USB: DMM, scope captures with plots, FFT, protocol decoding, signal generator, Bode sweeps.",
+  "author": { "name": "randomodbuild" },
+  "homepage": "https://github.com/randomodbuild/openosc-claude-skill",
+  "repository": "https://github.com/randomodbuild/openosc-claude-skill",
+  "license": "MIT",
+  "keywords": ["oscilloscope", "multimeter", "scpi", "openosc", "zoyi", "hardware", "electronics"]
+}

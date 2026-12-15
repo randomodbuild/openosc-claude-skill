@@ -1,0 +1,11 @@
+{
+  "name": "openosc-claude-skill",
+  "owner": { "name": "randomodbuild" },
+  "plugins": [
+    {
+      "name": "openosc",
+      "source": "./",
+      "description": "Operate a ZOYI ZT706S/ZT703S running OpenOSC firmware from Claude Code."
+    }
+  ]
+}

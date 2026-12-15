@@ -1,0 +1,134 @@
+# openosc-claude-skill
+
+A [Claude Code](https://claude.com/claude-code) skill that lets Claude operate a **ZOYI ZT706S / ZT703S** handheld
+oscilloscope-multimeter running [OpenOSC](https://github.com/bve/OpenOSC) firmware. Claude takes real measurements
+while it helps you debug hardware: multimeter readings, scope captures it can *look at*, FFTs, bus decodes,
+generator control and Bode sweeps.
+
+It talks SCPI straight to the meter over Wi-Fi (through the OpenOSC ESP32 Wireless Module) or USB. No MCP server,
+no desktop app, no daemon: one standard-library Python script that Claude runs when it needs a measurement.
+
+An illustrative session (the numbers are made up):
+
+```text
+You:    The ESP32 keeps browning out on boot. Can you check the 3.3 V rail?
+Claude: Put the CH1 probe on 3V3 and its ground clip on GND, then tell me when it's ready.
+        [dmm vdc]  -> about 3.29 V DC
+        [scope-capture --single --trig-level 3.0 --trig-slope NEG]  -> plot shows a dip at each Wi-Fi TX burst
+        The rail sags during transmit bursts; more bulk capacitance near the module should fix it...
+```
+
+## What it can do
+
+| Area | Capabilities |
+| --- | --- |
+| Multimeter | All 13 functions (V/mV DC/AC, A/mA DC/AC, Ω, continuity, diode, capacitance, thermocouple B/E/J/K/N/R/S/T); range, HOLD, REL, statistics; timed logging to CSV with min/max/mean |
+| Oscilloscope | Channel, timebase and trigger setup (edge, pulse width, runt, rise/fall, video); Auto Setup; run/stop/single/force; waveform capture with stride or peak-detect reduction; CSV + **PNG plot** that Claude reads; 17 automatic measurements per channel; hardware frequency counter |
+| FFT | Reads the on-screen spectrum (window, averaging, THD); lists the top peaks; CSV + PNG |
+| Protocol decoder | UART, I2C, SPI, CAN/CAN FD, LIN, RS-232, RS-485/422, DMX512, 1-Wire, Modbus RTU, WS2812, NEC IR, MDIO; configure and export decoded events |
+| Signal generator | Sine, square, triangle, half-sine, positive sine, ramp; frequency, amplitude, duty; arbitrary waveforms from a math expression or CSV |
+| Bode analyzer | Frequency-response sweeps with a gain/phase table, −3 dB detection, CSV + log-scale plot |
+| Device | Screenshots (PNG), files on the meter (list/download/delete, gunzip), all `SYST:SET` settings, every instrument menu row, key presses, remote lock, raw SCPI with error-queue checks |
+
+`SKILL.md` also gives Claude:
+- safety rules: the USB port is not isolated from the probes, mains handling, generator output only when the
+  wiring is known, no calibration or Recovery without asking;
+- a measurement playbook: rails and ripple, signal integrity, intermittent faults, unknown serial lines, shorts,
+  current draw, filters;
+- guidance on interpreting results (OL, clipping, ADC resolution, shared sample rate).
+
+[`reference.md`](skills/openosc/reference.md) is a condensed SCPI reference for OpenOSC 0.23.18. It was built from
+the OpenOSC wiki, the firmware docs and the firmware source, and marks every format that was verified on real
+hardware.
+
+## Requirements
+
+- A ZOYI ZT706S or ZT703S running OpenOSC (developed against **0.23.18**). See
+  [docs/hardware-setup.md](docs/hardware-setup.md).
+- For Wi-Fi: the OpenOSC ESP32-C3/S3 Wireless Module, in Station mode, with **Wi-Fi SCPI** enabled in its web admin
+  (Services tab). Otherwise use USB (`--usb`) in the 200/100 performance profile.
+- Python 3.8+ (the macOS system `python3` is fine). No packages to install.
+- Claude Code.
+
+## Install
+
+**As a plugin** (from inside Claude Code):
+
+```text
+/plugin marketplace add randomodbuild/openosc-claude-skill
+/plugin install openosc@openosc-claude-skill
+```
+
+**Or as a personal skill:**
+
+```bash
+git clone https://github.com/randomodbuild/openosc-claude-skill.git
+cd openosc-claude-skill
+./install.sh          # symlinks skills/openosc into ~/.claude/skills/openosc
+```
+
+Then point it at the meter once (optional: `openosc.local` is tried by default):
+
+```bash
+export OPENOSC_HOST=192.168.1.50     # or pass --host each time
+python3 ~/.claude/skills/openosc/openosc.py info
+```
+
+## Using it
+
+Ask Claude about the hardware in front of you: "what frequency is this PWM?", "is the 5 V rail noisy?",
+"decode the UART on CH1", "sweep this filter from 10 Hz to 100 kHz". It tells you where to put the probes, runs
+the meter and interprets the results.
+
+You can also use the script on its own:
+
+```bash
+O=~/.claude/skills/openosc/openosc.py
+python3 $O info
+python3 $O dmm vdc -n 10 -i 0.5
+python3 $O scope-setup --auto
+python3 $O scope-capture --single --trig-level 1.6
+python3 $O scope-fft --show FFT --source 1
+python3 $O decode --protocol UART --set UART:BAUD=115200
+python3 $O gen --func SIN --freq 10kHz --amp 2 --on
+python3 $O bode run --start 20 --stop 200k --density 10
+python3 $O screenshot
+python3 $O raw '*IDN?' 'SYST:CAP?'
+```
+
+Captures, plots and logs go to `~/openosc-captures/` (override with `OPENOSC_OUT` or `-o`).
+
+## Safety
+
+**The meter's USB port is not isolated from its inputs.** With USB connected to a computer, the probe ground is
+the computer's ground. Never measure mains-powered or non-floating circuits with USB connected. Over Wi-Fi on
+battery the meter floats, which is the main reason this skill defaults to Wi-Fi. Claude cannot see or move your
+probes, so check the connections yourself.
+
+## Status
+
+Every command was tested against a ZT706S on OpenOSC 0.23.18 over Wi-Fi. The test covered:
+- all DMM functions;
+- capture, peak-detect, single-shot, FFT and UART decode;
+- generator settings, arbitrary-waveform upload, Bode setup, settings, menus, files and screenshots.
+
+Not yet tested on hardware: a complete Bode sweep with a circuit attached, generator output into a load, the
+ZT703S, and the USB transport. OpenOSC itself lists ZT706S Bode and AWG output as untested. Reports and PRs are
+welcome.
+
+## Related projects
+
+- [bve/OpenOSC](https://github.com/bve/OpenOSC): the firmware this builds on.
+- [fletto2/zoyi_gui](https://github.com/fletto2/zoyi_gui): a full desktop app for these meters. It has an optional
+  HTTP MCP server (status, mode, DMM read/log, scope measurements, screenshot, raw SCPI). That server needs the app
+  running and connected over USB, and it doesn't expose waveform transfer. This skill works over Wi-Fi without
+  any app and covers waveforms, FFT, decoding, Bode and AWG.
+- [Fyfar/openosc-panel](https://github.com/Fyfar/openosc-panel): a browser control panel, also served by the
+  Wireless Module.
+- [warpreality/openosc-mcp](https://github.com/warpreality/openosc-mcp) and
+  [larszu/lz-openosc-desk](https://github.com/larszu/lz-openosc-desk): other OpenOSC agent bridges (an MCP server,
+  and a desktop app with MCP).
+
+## License
+
+MIT. Not affiliated with ZOYI or the OpenOSC project.
