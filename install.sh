@@ -5,7 +5,9 @@ SRC="$(cd "$(dirname "$0")" && pwd)/skills/openosc"
 DEST="${CLAUDE_SKILLS_DIR:-$HOME/.claude/skills}/openosc"
 mkdir -p "$(dirname "$DEST")"
 if [ -e "$DEST" ] && [ ! -L "$DEST" ]; then
-  BACKUP="$DEST.backup-$(date +%Y%m%d%H%M%S)"
+  # keep backups outside the skills folder so Claude doesn't load them as a second skill
+  BACKUP="$HOME/.claude/skill-backups/openosc-$(date +%Y%m%d%H%M%S)"
+  mkdir -p "$(dirname "$BACKUP")"
   echo "Existing $DEST moved to $BACKUP"
   mv "$DEST" "$BACKUP"
 fi
