@@ -8,6 +8,18 @@ generator control and Bode sweeps.
 It talks SCPI straight to the meter over Wi-Fi (through the OpenOSC ESP32 Wireless Module) or USB. No MCP server,
 no desktop app, no daemon: one standard-library Python script that Claude runs when it needs a measurement.
 
+> [!WARNING]
+> **Early, largely untested software.** It has not been tested on any real circuit. The only testing so far was on
+> a single ZT706S with **nothing connected to its inputs**. Those tests showed that each command is accepted: they
+> switched screens and menus, changed settings, and read back open-input noise. They did not show that any
+> measurement is correct on a real signal.
+>
+> Untested: real measurements of real circuits, generator output into a load, a Bode sweep, the protocol decoders on
+> real buses, the ZT703S, and the USB transport.
+>
+> Check anything that matters against another instrument. Use it at your own risk. It drives real hardware and can
+> change your meter's settings.
+
 An illustrative session (the numbers are made up):
 
 ```text
@@ -107,14 +119,27 @@ probes, so check the connections yourself.
 
 ## Status
 
-Every command was tested against a ZT706S on OpenOSC 0.23.18 over Wi-Fi. The test covered:
-- all DMM functions;
-- capture, peak-detect, single-shot, FFT and UART decode;
-- generator settings, arbitrary-waveform upload, Bode setup, settings, menus, files and screenshots.
+**Experimental. Not validated on real circuits.** The 75 automated checks ran on one ZT706S (OpenOSC 0.23.18,
+Wi-Fi) with nothing plugged into the inputs. They confirm that the meter accepts each command and that the script
+parses its replies. They covered:
+- switching screens;
+- every DMM function;
+- the capture modes, FFT, UART and I2C decoder setup;
+- generator settings and arbitrary-waveform upload;
+- Bode setup, settings, menus, files and screenshots.
 
-Not yet tested on hardware: a complete Bode sweep with a circuit attached, generator output into a load, the
-ZT703S, and the USB transport. OpenOSC itself lists ZT706S Bode and AWG output as untested. Reports and PRs are
-welcome.
+The only signal measured was open-input noise. One sanity check passed: the script's voltage conversion matched the
+meter's own min/max readings on that noise.
+
+Not tested at all:
+- measurements on a real circuit or signal;
+- generator output into a load;
+- a complete Bode sweep;
+- decoding real bus traffic;
+- the ZT703S;
+- the USB transport.
+
+OpenOSC itself also lists ZT706S Bode and AWG output as untested. Reports and PRs are welcome.
 
 ## Related projects
 

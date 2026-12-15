@@ -5,6 +5,10 @@ description: Control a ZOYI ZT706S/ZT703S oscilloscope-multimeter running OpenOS
 
 # OpenOSC instrument control (ZOYI ZT706S / ZT703S)
 
+> **Experimental.** This skill has been checked only on one ZT706S with nothing connected, for command acceptance.
+> It has not been validated on real circuits. When a result matters (a safety decision, or a value someone will
+> act on), say so and suggest the user confirm it on the meter's screen or with another instrument.
+
 Everything goes through one stdlib-only Python script that sits next to this file:
 
 ```bash
