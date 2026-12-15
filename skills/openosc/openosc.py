@@ -935,6 +935,103 @@ def c_dmm(inst, a):
         print("errors  :", "; ".join(e))
 
 
+def c_dmm_sweep(inst, a):
+    """Hands-free probing: wait for the leads to be open, then record each probe contact as a segment.
+
+    Built from a real session that mapped a webcam module's test pads: one command, the user touches pad after
+    pad, and each contact is summarised (median/min/max) instead of a reply per pad."""
+    import statistics
+    inst.ensure("dmm")
+    if inst.query("SYST:DMM:HOLD?").strip() == "1":
+        inst.cmd("SYST:DMM:HOLD OFF")
+    f = (a.function or "diode").lower()
+    if f not in DMM_FUNCS:
+        raise ScpiError(f"unknown function {f}")
+    for attempt in range(4):
+        try:
+            inst.cmd(DMM_FUNCS[f], opc=True, timeout=12)
+            break
+        except ScpiError:
+            if attempt == 3:
+                raise
+            time.sleep(1.0)
+    time.sleep(0.8)
+    func = dmm_func(inst)
+    unit = unit_for(func).split()[0] if unit_for(func) else ""
+    thr = a.threshold if a.threshold is not None else (0.05 if func.startswith(("VOLT", "MVOL", "CURR", "MCUR")) else None)
+    labels = [x.strip() for x in a.labels.split(",")] if a.labels else []
+    want = a.contacts or len(labels) or 0
+
+    def contact(v):
+        if math.isnan(v) or is_ol(v):
+            return False
+        return abs(v) >= thr if thr is not None else True
+
+    def rd():
+        try:
+            return fnum(inst.query("READ?", 4))
+        except socket.timeout:
+            return float("nan")
+
+    print(f"sweep: {FUNC_NAMES.get(func, func)}; " + (f"expecting {want} contacts " if want else "") +
+          (f"in order {', '.join(labels)}; " if labels else "") +
+          f"hold each ~{a.hold_s:g}s, lift ~2s between. Waiting for the leads to be open...", flush=True)
+    t_start = time.time()
+    open_since = None
+    while True:  # arm: leads must be open for 1.5 s so a contact already in place is not mistaken for the first
+        v = rd()
+        if not contact(v):
+            open_since = open_since or time.time()
+            if time.time() - open_since >= 1.5:
+                break
+        else:
+            open_since = None
+        if time.time() - t_start > a.timeout:
+            raise ScpiError("leads never read open - lift them off and run again")
+    print("armed - start touching.", flush=True)
+    rows, segs, cur, last = [], [], [], None
+    t0 = time.time()
+    while True:
+        now = time.time()
+        v = rd()
+        rows.append((now - t0, v))
+        if contact(v):
+            cur.append((now - t0, v))
+            last = now
+        elif cur:
+            if len(cur) >= a.min_samples:
+                segs.append(cur)
+                n = len(segs)
+                lab = f" ({labels[n - 1]})" if n <= len(labels) else ""
+                print(f"  contact {n}{lab}: {si(statistics.median(x for _, x in cur), unit, 5)}", flush=True)
+            cur = []
+        if want and len(segs) >= want and not cur:
+            break
+        if last and not cur and now - last > a.idle:
+            break
+        if now - t_start > a.timeout:
+            print("sweep timeout")
+            break
+    if cur and len(cur) >= a.min_samples:
+        segs.append(cur)
+    print(f"\nreadings={len(rows)} contacts={len(segs)}")
+    for i, c in enumerate(segs, 1):
+        vs = [x for _, x in c]
+        lab = labels[i - 1] if i <= len(labels) else str(i)
+        print(f"  {lab:>8}: median {si(statistics.median(vs), unit, 5)}  min {si(min(vs), unit, 5)}  max {si(max(vs), unit, 5)}  "
+              f"n={len(vs)}  t={c[0][0]:.1f}-{c[-1][0]:.1f}s")
+    if labels and len(segs) != len(labels):
+        print(f"  WARNING: expected {len(labels)} contacts but saw {len(segs)} - labels may be shifted; re-run if unsure")
+    if a.csv:
+        p = out_path(a.csv if a.csv != "auto" else None, "sweep", "csv")
+        with open(p, "w", newline="") as fh:
+            w = csv.writer(fh)
+            w.writerow(["t_s", "value", "unit", "function"])
+            for t, v in rows:
+                w.writerow([f"{t:.3f}", "OL" if is_ol(v) else f"{v:.6g}", unit, func])
+        print(f"csv saved: {p}")
+
+
 def c_dmm_status(inst, a):
     inst.ensure("dmm")
     func = dmm_func(inst)
@@ -1631,6 +1728,17 @@ def build_parser():
     s.add_argument("--settle", type=float, default=0.6, help="seconds to wait after a function change")
     s.add_argument("-v", "--verbose", action="store_true")
     s.set_defaults(fn=c_dmm)
+    s = sub.add_parser("dmm-sweep", help="hands-free probing: user touches points one after another; each contact is summarised")
+    s.add_argument("function", nargs="?", default="diode", help="diode (default), res, cont, vdc, cap ...")
+    s.add_argument("--labels", help="comma-separated names in touch order, e.g. 'pad2,pad4,pad5'")
+    s.add_argument("--contacts", type=int, help="stop after this many contacts (default: number of labels)")
+    s.add_argument("--threshold", type=float, help="|value| counted as contact (default: any non-OL; 0.05 for V/A)")
+    s.add_argument("--min-samples", type=int, default=3, help="readings needed for a contact to count")
+    s.add_argument("--hold-s", type=float, default=4, help="seconds to tell the user to hold each point")
+    s.add_argument("--idle", type=float, default=8, help="stop this many seconds after the last contact")
+    s.add_argument("--timeout", type=float, default=300)
+    s.add_argument("--csv", nargs="?", const="auto")
+    s.set_defaults(fn=c_dmm_sweep)
     s = sub.add_parser("dmm-status", help="function, range, hold/rel, stats, voltage warning, thermocouple")
     s.set_defaults(fn=c_dmm_status)
     s = sub.add_parser("dmm-stats", help="multimeter MIN/MAX/AVG statistics (or --reset)")

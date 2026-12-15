@@ -66,6 +66,7 @@ Jacks and inputs:
 | Screen | `mode scope` · `mode dmm` · `mode gen` |
 | One DMM reading | `dmm vdc` (functions: `vdc vac mvdc mvac adc aac madc maac res cont diode cap temp`) |
 | Logging | `dmm vdc -n 60 -i 1 --csv` (60 readings, 1 s apart; prints stats; CSV saved) |
+| Hands-free probing | `dmm-sweep diode --labels pad1,pad2,pad3` (the user touches each point in turn and lifts between; each contact's median is logged and printed live). Also `res`, `cont`, `vdc`; `--contacts N`, `--idle 8`, `--csv` |
 | Range / REL / HOLD | `dmm vdc -r auto` · `dmm vdc -r 2` · `--rel on` · `--hold on` · `dmm-status` · `dmm-stats [--reset]` |
 | Scope settings | `scope-status` |
 | Configure scope | `scope-setup --ch1-scale 1 --ch1-coupling DC --ch1-probe 10 -t 1ms --trig-source CHAN1 --trig-level 1.5 --trig-slope POS --trig-sweep AUTO` |
@@ -108,6 +109,13 @@ Read**: looking at the waveform shape (ringing, overshoot, glitches, clipping, n
   `decode --protocol UART --set UART:BAUD=<rate>`. Try common rates (9600, 19200, 38400, 57600, 115200, 1M).
 - **Continuity and shorts:** with power OFF, `dmm cont` / `dmm res`. Supply rail to GND should not be near 0 Ω,
   though a few Ω to hundreds of Ω can be normal with big capacitors (the reading climbs as they charge).
+- **Unknown pinout / salvaged module (power OFF):** have the user put the black lead on a known ground (shield,
+  big copper pour, mounting hole). Find GND pads with `dmm cont`. Then run `dmm-sweep diode --labels ...` with the
+  red lead on each pad, and again with the leads reversed. Typical reading: VCC shows the lowest forward drop
+  (it reaches the most protection diodes). A data pair (USB D+/D−, I2C SDA/SCL) gives two near-identical readings.
+  OL in both directions means unconnected, or behind a cap or series part. `dmm-sweep` lets the user keep both
+  hands on the leads instead of typing between points. Say what you infer, and how confident you are, before
+  anyone powers the part.
 - **Current draw:** the meter goes in series. Start on `adc` (A jack) before trying `madc` to avoid blowing the
   mA fuse.
 - **Filters and amplifiers:** `bode run`. Wiring: generator out → circuit input AND CH1; circuit output → CH2.
@@ -121,6 +129,8 @@ Read**: looking at the waveform shape (ringing, overshoot, glitches, clipping, n
   or fix the offset.
 - The multimeter's mV functions report as `VOLT` and its mA functions as `CURR`. You chose the function, so you
   know which jack the user needs. Values are always in base SI units (V, A, Ω, F, °C).
+- Capacitance can return NAN / `-230` with "NO VALUE" on screen when there's nothing measurable (tiny or no
+  capacitance, or the meter still settling). Treat it as "no reading", not as 0.
 - HOLD blocks function and range changes. The script releases HOLD automatically when you change function.
 - The scope ADC is 8-bit, about 25 codes per division. Small signals on a large V/div are coarse: lower V/div to
   resolve them. Expect ~±1 code of noise.

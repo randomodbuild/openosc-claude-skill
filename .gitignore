@@ -3,3 +3,6 @@ __pycache__/
 .DS_Store
 config.json
 openosc-captures/
+
+# local-only files: factory boot backup, firmware downloads, setup scripts
+local/

@@ -11,8 +11,8 @@ no desktop app, no daemon: one standard-library Python script that Claude runs w
 > [!WARNING]
 > **Early, mostly untested software. Not validated on real circuits.** All testing so far has been on a single
 > ZT706S. The 75 automated checks ran with nothing connected to the inputs. They prove each command is accepted
-> (switching screens and menus, changing settings), not that measurements are correct. The only real-signal test
-> so far looped the meter's own generator into CH1.
+> (switching screens and menus, changing settings), not that measurements are correct. The only real-signal tests
+> so far: the meter's own generator looped into CH1, and diode/continuity probing of an unpowered module.
 >
 > Untested: measurements on real circuits, generator output into a load, a Bode sweep, the protocol decoders on
 > real buses, the ZT703S, and the USB transport.
@@ -34,7 +34,7 @@ Claude: Put the CH1 probe on 3V3 and its ground clip on GND, then tell me when i
 
 | Area | Capabilities |
 | --- | --- |
-| Multimeter | All 13 functions (V/mV DC/AC, A/mA DC/AC, Ω, continuity, diode, capacitance, thermocouple B/E/J/K/N/R/S/T); range, HOLD, REL, statistics; timed logging to CSV with min/max/mean |
+| Multimeter | All 13 functions (V/mV DC/AC, A/mA DC/AC, Ω, continuity, diode, capacitance, thermocouple B/E/J/K/N/R/S/T); range, HOLD, REL, statistics; timed logging to CSV with min/max/mean; hands-free contact sweeps (touch each pad in turn, get a median per pad) |
 | Oscilloscope | Channel, timebase and trigger setup (edge, pulse width, runt, rise/fall, video); Auto Setup; run/stop/single/force; waveform capture with stride or peak-detect reduction; CSV + **PNG plot** that Claude reads; 17 automatic measurements per channel; hardware frequency counter |
 | FFT | Reads the on-screen spectrum (window, averaging, THD); lists the top peaks; CSV + PNG |
 | Protocol decoder | UART, I2C, SPI, CAN/CAN FD, LIN, RS-232, RS-485/422, DMX512, 1-Wire, Modbus RTU, WS2812, NEC IR, MDIO; configure and export decoded events |
@@ -147,6 +147,17 @@ The multimeter, with its leads held on the same 1 kHz sine, agreed with the scop
 
 The loopback also exposed a bug, now fixed. At fast timebases, captures were taking the whole acquisition memory
 instead of the on-screen window. `--record` still gets the whole memory.
+
+**3. First real use: mapping an unknown pinout.** In another Claude Code session, the skill was used to work out
+the pads of a salvaged laptop webcam module (unpowered), to wire it up as a USB webcam:
+- `dmm cont` found the ground pad;
+- diode-mode readings on each pad, in both lead polarities, picked out VCC (lowest drop, ~1.8 V) and a matched
+  pair (~2.29 V each, identical) for USB D+/D−. The remaining pads were the microphone;
+- capacitance returned NAN on every pad (the meter shows "NO VALUE"), so it was dropped;
+- the user's hands were busy holding the leads, so that session wrote a small logger: wait for the leads to be
+  open, detect each contact, log its median. That's now built in as `dmm-sweep`.
+
+The pinout hasn't been confirmed by powering the module yet.
 
 Not tested at all:
 - measurements on a real circuit;
