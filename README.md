@@ -16,6 +16,8 @@ no desktop app, no daemon: one standard-library Python script that Claude runs w
 | ESP32-C3 SuperMini for the [OpenOSC Wireless Module](https://github.com/bve/OpenOSC/wiki/Mod-ESP32-C3-Wireless-Module) | under $1 (multi-packs) |
 | OpenOSC firmware and this skill | free, open source |
 
+Write-up: [Giving Claude an oscilloscope and multimeter for under $100](https://www.randomodbuild.com/posts/claude-multimeter/).
+
 > [!WARNING]
 > **Early software, lightly tested.** All testing so far has been on a single ZT706S: 75 command checks with
 > nothing connected, a generator→CH1 loopback, and one real job (mapping an unknown webcam connector, then
