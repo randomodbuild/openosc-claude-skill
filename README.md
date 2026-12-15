@@ -138,6 +138,13 @@ its replies. They covered:
 | 1 kHz square, 25 % duty | 999.9 Hz, duty 25.0 %, 3.2 Vpp |
 | 10 kHz / 100 kHz / 1 MHz sine | 10.01 kHz / 99.99 kHz / 999.9 kHz, 3.1–3.3 Vpp |
 
+The multimeter, with its leads held on the same 1 kHz sine, agreed with the scope:
+
+| Measurement | Multimeter | Scope |
+| --- | --- | --- |
+| DC level | 1.481 V | mean 1.51 V |
+| AC rms | 1.028 V | AC rms 1.04 V (within ~1–2 %) |
+
 The loopback also exposed a bug, now fixed. At fast timebases, captures were taking the whole acquisition memory
 instead of the on-screen window. `--record` still gets the whole memory.
 
